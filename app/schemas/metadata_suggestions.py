@@ -52,6 +52,33 @@ class Creator(BaseModel):
         given = " ".join(parts[:-1])
         return f"{family}, {given}"
 
+class Journal(BaseModel):
+    """A structured Journal."""
+
+    title: str = Field(
+        description="Title of journal",
+        examples=["The Astrophysical Journal", "Applied Sciences"],
+    )
+    issn: str | None = Field(
+        default=None,
+        description="ISSN of the journal",
+        examples=["2077-9550", "1742-6588"],
+    )
+    volume: str | None = Field(
+        default=None,
+        description=("Volume of the journal"),
+        examples=["3206", "53"],
+    )
+    issue: str | None = Field(
+        default=None,
+        description=("Issue of the journal"),
+        examples=["7", "1373"],
+    )
+    pages: str | None = Field(
+        default=None,
+        description=("Pages"),
+        examples=["259-159", "10-18"],
+    )
 
 class TitleSuggestion(BaseModel):
     """Suggestion for `title`."""
@@ -121,6 +148,14 @@ class FundingSuggestion(BaseModel):
     value: list[ResolvedFunding]
 
 
+class JournalSuggestion(BaseModel):
+    """Suggestion for `journal`."""
+
+    field: Literal["journal"] = "journal"
+    value: list[Journal]
+
+
+
 MetadataSuggestion = Annotated[
     TitleSuggestion
     | DescriptionSuggestion
@@ -129,7 +164,8 @@ MetadataSuggestion = Annotated[
     | PublicationDateSuggestion
     | LicenseSuggestion
     | CopyrightSuggestion
-    | FundingSuggestion,
+    | FundingSuggestion
+    | JournalSuggestion,
     Field(discriminator="field"),
 ]
 
@@ -174,4 +210,16 @@ class MetadataSuggestions(BaseModel):
             )
         if metadata.copyright:
             suggestions.append(CopyrightSuggestion(value=metadata.copyright))
+        if metadata.journal:
+            value = [
+                Journal(
+                    title=title,
+                    issn=metadata.at(metadata.journal_issn,i) or None,
+                    volume=metadata.at(metadata.journal_volume, i) or None,
+                    issue=metadata.at(metadata.journal_issue, i) or None,
+                    pages=metadata.at(metadata.journal_pages, i) or None,
+                )
+                for i, title in enumerate(metadata.journal)
+            ]
+            suggestions.append(JournalSuggestion(value=value))
         return cls(suggestions=suggestions)
